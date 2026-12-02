@@ -257,7 +257,7 @@ function syncTap(){if(!M)return;if(!C.run){smsg('Önce Başla\'ya bas.');return}
  syncTaps=[];
  if(!pick){smsg('Eşleşme bulamadım. Ekranda görünen bir şeridin işaretlerine bas.');return}
  setPos(pos()+pick.s);
- smsg('Hizalandı: '+pick.lane+' ('+(pick.s>=0?'+':'')+pick.s.toFixed(2)+' sn).'+(pick.amb?' Bu şerit çok düzenli, bir vuruş kaymış olabilir. Kesin hizalama için Vurgu ya da Akış başlangıçlarına bas.':''))}
+ smsg('Hizalandı: '+pick.lane+' ('+(pick.s>=0?'+':'')+pick.s.toFixed(2)+' sn).'+(pick.amb?(pick.lane==='Vurgu'||pick.lane==='Akış'?' İşaretler hâlâ kaymışsa başka bir yerde yeniden 4 kez bas.':' Bu şerit çok düzenli, bir vuruş kaymış olabilir. Kesin hizalama için vurgulu darbelere bas.'):''))}
 ['sync','sync2'].forEach(id=>$(id).addEventListener('pointerdown',e=>{e.preventDefault();syncTap()}));
 
 /* ---------- feedback ---------- */
