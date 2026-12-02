@@ -100,6 +100,7 @@ textarea{min-height:90px;font-size:13px;font-family:ui-monospace,monospace}
     <span class="t" id="time">0:00.0</span>
    </div>
    <div class="msg" id="micMsg" aria-live="polite" style="margin:0"></div>
+   <p class="note" id="iosNote" hidden style="margin:0;color:rgba(255,244,240,.75)">iPhone'da müzik aynı telefondan çalıyorsa mikrofon müziği durdurur. O zaman müziği başka bir cihazdan çal, ya da Başla'ya bas ve Senkronla ile hizala.</p>
    <div class="trans"><button id="late">İşaretler geç ‹ 0,1 sn</button><button id="early">İşaretler erken › 0,1 sn</button></div>
   </div>
 
@@ -109,7 +110,7 @@ textarea{min-height:90px;font-size:13px;font-family:ui-monospace,monospace}
     <div class="chips" id="chipsP"></div>
     <p class="note">Takip etmek istediğin enstrümanları seç.</p>
     <button class="big" id="sync" style="margin-top:12px;min-height:90px">Senkronla</button>
-    <p class="note">Şarkı çalarken, ekrandaki bir enstrümanın vuruşlarına 4 kez bas. Uygulama kendini müziğe hizalar.</p>
+    <p class="note">Şarkı çalarken bir şeridin işaretlerine 4 kez bas. En kesin sonuç Vurgu'larla ya da Akış başlangıçlarıyla alınır.</p>
     <div class="msg" id="syncMsg" aria-live="polite"></div>
     <h2 style="margin-top:18px">Hata bildir</h2>
     <p class="note" style="margin-top:0">Pratik sırasında işaretler müzikle uyuşmazsa bu düğmeye bas. Uygulama o anı not eder.</p>
@@ -174,7 +175,7 @@ const mapEnd=m=>Math.max(m.dur||0,...m.lanes.flatMap(l=>l.e.map(([t,d])=>t+d)),0
 function renderList(){const ul=$('maps');ul.textContent='';
  if(!maps.length){const li=document.createElement('li');li.textContent='Henüz harita yok. Aşağıdan bir şarkı adı yazıp başla.';li.style.color='var(--mute)';ul.append(li);return}
  for(const m of maps){const li=document.createElement('li'),b=document.createElement('button'),s=document.createElement('small');b.className='open';b.textContent=m.title;
-  const used=m.lanes.filter(l=>l.e.length);s.textContent=used.length?used.map(l=>l.n).join(', '):'boş';b.append(s);b.onclick=()=>openMap(m.id);li.append(b);ul.append(li)}}
+  const used=m.lanes.filter(l=>l.e.length);s.textContent=(used.length?used.map(l=>l.n).join(', '):'boş')+(m.fp?'':' · ses izi yok');b.append(s);b.onclick=()=>openMap(m.id);li.append(b);ul.append(li)}}
 function renderLib(){const ul=$('lib');ul.textContent='';const vis=LIB.filter(L=>!hidden.includes(L.id));$('libCard').hidden=!vis.length&&!hidden.length;
  if(!vis.length){const li=document.createElement('li');li.textContent='Bütün hazır haritaları sildin.';li.style.color='var(--mute)';ul.append(li)}
  const rs=$('libRestore');rs.hidden=!hidden.length;rs.textContent='Silinen hazır haritaları geri getir ('+hidden.length+')';
@@ -185,8 +186,8 @@ function openMap(id){M=maps.find(m=>m.id===id);if(!M)return;micStop();stop();say
  vis=new Set(M.lanes.map((l,i)=>(M.show?M.show.includes(l.n):l.e.length)?i:-1).filter(i=>i>=0));if(!vis.size)vis=new Set(M.lanes.map((_,i)=>i));
  tgt=0;setMode(M.lanes.some(l=>l.e.length)?'p':'r');$('eTitle').value=M.title;$('eLink').value=M.link||'';$('shareText').hidden=true;$('shareMsg').textContent='';$('fbText').hidden=true;$('fbMsg').textContent=(M.fb&&M.fb.length)?M.fb.length+' not var.':'';
  renderHead();show(false);location.hash='harita';resize()}
-function renderHead(){$('mTitle').textContent=M.title;const ok=/^https:\/\/open\.spotify\.com\//.test(M.link||'');$('mLink').hidden=!ok;if(ok)$('mLink').href=M.link}
-$('newMap').onclick=()=>{const m=newMap($('newTitle').value.trim());maps.unshift(m);save();$('newTitle').value='';renderList();openMap(m.id)};
+function renderHead(){$('mTitle').textContent=M.title;$('listen').hidden=!M.fp;$('iosNote').hidden=!M.fp||!/iP(hone|ad|od)/.test(navigator.userAgent);$('play').classList.toggle('pri',!M.fp);const ok=/^https:\/\/open\.spotify\.com\//.test(M.link||'');$('mLink').hidden=!ok;if(ok)$('mLink').href=M.link}
+$('newMap').onclick=()=>{const t=$('newTitle').value.trim();if(!t){$('newTitle').focus();$('newTitle').placeholder='Önce şarkı adını yaz';return}const m=newMap(t);maps.unshift(m);save();$('newTitle').value='';renderList();openMap(m.id)};
 $('newTitle').onkeydown=e=>{if(e.key==='Enter')$('newMap').click()};
 $('libRestore').onclick=()=>{hidden=[];save();renderLib()};
 $('back').onclick=()=>{micStop();stop();M=null;renderList();show(true);history.replaceState(null,'',location.pathname)};
@@ -209,7 +210,8 @@ $('impBtn').onclick=()=>{try{const o=JSON.parse($('impText').value.trim());if(!o
   if(typeof o.rit==='string')m.rit=o.rit.slice(0,60);
   for(const l of o.lanes){if(!Array.isArray(l.e))continue;m.lanes.push({n:String(l.n||'Enstrüman').slice(0,40),c:/^#[0-9a-f]{6}$/i.test(l.c)?l.c:'#ffd166',e:l.e.filter(x=>Array.isArray(x)&&isFinite(x[0])&&isFinite(x[1])).map(x=>[Math.max(0,+x[0]),Math.max(0,+x[1])]).sort((a,b)=>a[0]-b[0])})}
   for(const[n,c]of DEF)if(!m.lanes.some(l=>l.n===n))m.lanes.push({n,c,e:[]});
-  maps.unshift(m);save();renderList();$('impText').value='';$('impMsg').textContent='"'+m.title+'" eklendi.'}
+  const old=maps.findIndex(x=>!x.lib&&x.title===m.title);if(old>=0)maps.splice(old,1);
+  maps.unshift(m);save();renderList();$('impText').value='';$('impMsg').textContent='"'+m.title+'" '+(old>=0?'güncellendi (eski kopyanın yerine geçti).':'eklendi.')+(m.fp?'':' Bu kodda ses izi yok, mikrofonla senkron çalışmaz.')}
  catch(e){$('impMsg').textContent='Kod okunamadı. Tamamını yapıştırdığından emin ol.'}};
 
 /* ---------- mode + chips ---------- */
@@ -240,15 +242,22 @@ const smsg=t=>{$(mode==='r'?'recMsg':'syncMsg').textContent=t};
 function syncTap(){if(!M)return;if(!C.run){smsg('Önce Başla\'ya bas.');return}const p=pos(),now=performance.now();
  if(syncTaps.length&&now-syncTaps[syncTaps.length-1][1]>3000)syncTaps=[];syncTaps.push([p,now]);if(syncTaps.length>6)syncTaps.shift();
  if(syncTaps.length<4){smsg('Bas: '+syncTaps.length+' / 4');return}
- const lanes=mode==='r'?M.lanes.map((_,i)=>i).filter(i=>i!==tgt):[...vis],ev=lanes.flatMap(i=>M.lanes[i].e.map(e=>e[0])).sort((a,b)=>a-b);
- const taps=syncTaps.map(x=>x[0]);if(!ev.length){smsg('Hizalanacak kayıtlı işaret yok.');syncTaps=[];return}
- const near=(t,s)=>{let b=1e9;for(const e of ev){const d=t+s-e;if(Math.abs(d)<Math.abs(b))b=d;if(e>t+s+1)break}return b};
- let best=null;for(const t of taps)for(const e of ev){const s=e-t;if(Math.abs(s)>2.5)continue;let sc=0;for(const u of taps)if(Math.abs(near(u,s))<.09)sc++;
-  if(!best||sc>best.sc||(sc===best.sc&&Math.abs(s)<Math.abs(best.s)))best={s,sc}}
- if(!best||best.sc<Math.max(3,taps.length-1)){smsg('Eşleşme bulamadım. Ekranda görünen bir enstrümanın vuruşuna bas.');syncTaps=[];return}
- let amb=false;for(const t of taps)for(const e of ev){const s2=e-t;if(Math.abs(s2)>2.5||Math.abs(s2-best.s)<.15)continue;let sc=0;for(const u of taps)if(Math.abs(near(u,s2))<.09)sc++;if(sc>=best.sc)amb=true}
- const res=taps.map(u=>near(u,best.s)).filter(r=>Math.abs(r)<.09).sort((a,b)=>a-b),s=best.s-res[res.length>>1];
- setPos(pos()+s);syncTaps=[];smsg('Hizalandı ('+(s>=0?'+':'')+s.toFixed(2)+' sn).'+(amb?' İşaretler bir vuruş kaymışsa, uzun seslerin (ör. keman) başına basarak tekrar hizala.':''))}
+ const taps=syncTaps.map(x=>x[0]),cand=M.lanes.map((_,i)=>i).filter(i=>mode!=='r'||i!==tgt);
+ const need=Math.max(3,taps.length-1),all=[];
+ // her şerit ve kaydırma için: kaç dokunuş tuttu, aradaki kaç işaret atlandı
+ for(const li of cand){const ev=M.lanes[li].e.map(e=>e[0]);if(ev.length<3)continue;
+  const near=(t,s)=>{let b=1e9;for(const e of ev){const d=t+s-e;if(Math.abs(d)<Math.abs(b))b=d;if(e>t+s+1)break}return b};
+  const seen=new Set();
+  for(const t of taps)for(const e of ev){const s=e-t;if(Math.abs(s)>4)continue;const k=Math.round(s*50);if(seen.has(k))continue;seen.add(k);
+   const res=taps.map(u=>near(u,s)),hit=res.filter(r=>Math.abs(r)<.09);if(hit.length<need)continue;
+   const a=taps[0]+s-.09,z=taps[taps.length-1]+s+.09;let skip=0;for(const x of ev){if(x<a)continue;if(x>z)break;if(!taps.some(u=>Math.abs(u+s-x)<.09))skip++}
+   hit.sort((p,q)=>p-q);all.push({lane:M.lanes[li].n,s:s-hit[hit.length>>1],key:(taps.length-hit.length)*2+skip})}}
+ all.sort((p,q)=>p.key-q.key||Math.abs(p.s)-Math.abs(q.s));
+ const pick=all[0];if(pick)pick.amb=all.some(x=>x.key===pick.key&&Math.abs(x.s-pick.s)>.15);
+ syncTaps=[];
+ if(!pick){smsg('Eşleşme bulamadım. Ekranda görünen bir şeridin işaretlerine bas.');return}
+ setPos(pos()+pick.s);
+ smsg('Hizalandı: '+pick.lane+' ('+(pick.s>=0?'+':'')+pick.s.toFixed(2)+' sn).'+(pick.amb?' Bu şerit çok düzenli, bir vuruş kaymış olabilir. Kesin hizalama için Vurgu ya da Akış başlangıçlarına bas.':''))}
 ['sync','sync2'].forEach(id=>$(id).addEventListener('pointerdown',e=>{e.preventDefault();syncTap()}));
 
 /* ---------- feedback ---------- */
@@ -292,7 +301,7 @@ function match(h,T,lo,hi){const R=refFP,RT=R.length/3,L=T-2*EDGE;if(L<60)return 
  return{frame:a+bi+off,score:sc[bi],second:sec}}
 const say=t=>{$('micMsg').textContent=t};
 async function micStart(){if(MIC){micStop();say('Dinleme durdu.');return}
- if(!M||!M.fp){say('Bu haritada ses izi yok. Haritayı analiz aracının yeni sürümüyle yeniden çıkar.');return}
+ if(!M||!M.fp){say('"'+(M?M.title:'')+'" haritasında ses izi yok. Bu harita elle kaydedilmiş ya da analiz aracının eski sürümüyle çıkarılmış. Şarkıyı yeni sürümle yeniden analiz edip içe aktar; aynı adlı eski harita kendiliğinden değişir.');return}
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){say('Bu sayfada mikrofon açılamıyor. Uygulamayı kendi adresinden Chrome ile aç.');return}
  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
  catch(e){say(e&&e.name==='NotAllowedError'?'Mikrofon izni verilmedi. Tarayıcı ayarından izin ver.':'Bu sayfada mikrofon açılamıyor. Uygulamayı kendi adresinden Chrome ile aç.');return}
